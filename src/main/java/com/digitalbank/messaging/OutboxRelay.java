@@ -1,5 +1,8 @@
 package com.digitalbank.messaging;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -37,23 +40,34 @@ public class OutboxRelay {
     @Scheduled(fixedDelayString = "${app.outbox.relay-interval}")
     @Transactional
     public void publishPendingEvents() {
+        Map<OutboxEvent, CompletableFuture<?>> sends = new LinkedHashMap<>();
         for (OutboxEvent event : outboxEventRepository.findUnpublishedForUpdate(properties.batchSize())) {
-            if (!publish(event)) {
-                return;
+            sends.put(event, send(event));
+        }
+        long deadline = System.nanoTime() + properties.sendTimeout().toNanos();
+        sends.forEach((event, send) -> {
+            if (acknowledged(event, send, deadline)) {
+                event.markPublished();
             }
-            event.markPublished();
+        });
+    }
+
+    private CompletableFuture<?> send(OutboxEvent event) {
+        try {
+            return kafkaTemplate.send(topic, event.getAggregateId().toString(), event.getPayload());
+        } catch (KafkaException ex) {
+            return CompletableFuture.failedFuture(ex);
         }
     }
 
-    private boolean publish(OutboxEvent event) {
+    private boolean acknowledged(OutboxEvent event, CompletableFuture<?> send, long deadline) {
         try {
-            kafkaTemplate.send(topic, event.getAggregateId().toString(), event.getPayload())
-                    .get(properties.sendTimeout().toMillis(), TimeUnit.MILLISECONDS);
+            send.get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
             return true;
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             return false;
-        } catch (ExecutionException | TimeoutException | KafkaException ex) {
+        } catch (ExecutionException | TimeoutException ex) {
             log.warn("Could not publish outbox event {}, retrying on the next run", event.getId(), ex);
             return false;
         }
