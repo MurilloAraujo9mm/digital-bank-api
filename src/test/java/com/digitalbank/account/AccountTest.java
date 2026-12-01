@@ -1,6 +1,8 @@
 package com.digitalbank.account;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -20,6 +22,18 @@ class AccountTest {
         assertThat(account.isNew()).isTrue();
         assertThat(account.getName()).isEqualTo("Ana Souza");
         assertThat(account.getBalance()).isEqualTo("100.00");
+    }
+
+    @Test
+    void recordsOpeningTimeInMicroseconds() {
+        Instant before = Instant.now().truncatedTo(ChronoUnit.MICROS);
+
+        Account account = new Account("Ana Souza", BigDecimal.TEN);
+
+        assertThat(account.getCreatedAt())
+                .isBetween(before, Instant.now())
+                .isEqualTo(account.getCreatedAt().truncatedTo(ChronoUnit.MICROS))
+                .isEqualTo(account.getUpdatedAt());
     }
 
     @Test

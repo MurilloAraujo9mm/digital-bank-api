@@ -8,9 +8,8 @@ import java.util.UUID;
 import com.digitalbank.shared.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
 
 @Entity
 @Table(name = "accounts")
@@ -22,11 +21,9 @@ public class Account extends BaseEntity {
     @Column(nullable = false, precision = 19, scale = 2)
     private BigDecimal balance;
 
-    @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
-    @UpdateTimestamp
     @Column(nullable = false)
     private Instant updatedAt;
 
@@ -43,6 +40,8 @@ public class Account extends BaseEntity {
         }
         this.name = name.strip();
         this.balance = toCents(initialBalance);
+        this.createdAt = currentTimestamp();
+        this.updatedAt = createdAt;
     }
 
     public void debit(BigDecimal amount) {
@@ -55,6 +54,11 @@ public class Account extends BaseEntity {
 
     public void credit(BigDecimal amount) {
         balance = balance.add(toCents(requirePositive(amount)));
+    }
+
+    @PreUpdate
+    void touch() {
+        updatedAt = currentTimestamp();
     }
 
     public String getName() {

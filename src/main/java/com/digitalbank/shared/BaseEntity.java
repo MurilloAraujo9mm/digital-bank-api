@@ -1,5 +1,7 @@
 package com.digitalbank.shared;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -45,5 +47,13 @@ public abstract class BaseEntity implements Persistable<UUID> {
     @PostLoad
     void markNotNew() {
         isNew = false;
+    }
+
+    /**
+     * Current time at the precision PostgreSQL stores, so what is returned right after an insert
+     * matches what later reads return.
+     */
+    protected static Instant currentTimestamp() {
+        return Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
 }
