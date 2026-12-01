@@ -161,6 +161,7 @@ Os erros seguem o formato Problem Details (RFC 9457), com `Content-Type: applica
 | 404 | conta ou transferência inexistente |
 | 409 | `Idempotency-Key` já usada em outra transferência |
 | 422 | saldo insuficiente ou conta de origem igual à de destino |
+| 503 | nenhuma conexão livre com o banco a tempo; o header `Retry-After` indica quando tentar de novo, com a mesma `Idempotency-Key` |
 
 ## Decisões de design
 
@@ -183,9 +184,9 @@ docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh \
 
 **Dinheiro.** Uso `BigDecimal` com duas casas e `NUMERIC(19,2)` no banco. Valores com frações de centavo são recusados com `400` em vez de arredondados.
 
-**Virtual threads e o pool de conexões.** Com `spring.threads.virtual.enabled`, cada requisição roda numa virtual thread, que é barata para ficar bloqueada esperando I/O ou lock. O limite real passa a ser o pool de conexões: 10 por réplica (configurável em `DB_POOL_SIZE`), com timeout de 5 s para obter uma conexão. Em sobrecarga a requisição falha rápido em vez de acumular milhares de threads esperando.
+**Virtual threads e o pool de conexões.** Com `spring.threads.virtual.enabled`, cada requisição roda numa virtual thread, que é barata para ficar bloqueada esperando I/O ou lock. O limite real passa a ser o pool de conexões: 10 por réplica (configurável em `DB_POOL_SIZE`), com timeout de 5 s para obter uma conexão. Em sobrecarga a requisição falha rápido com `503` e `Retry-After` em vez de acumular milhares de threads esperando, e o cliente pode repetir com segurança graças à `Idempotency-Key`.
 
-**Erros em Problem Details.** Um `@RestControllerAdvice` converte as exceções de negócio, cada uma com seu status e título, e as falhas de validação, que trazem o mapa `errors` com campo e mensagem. Erros inesperados viram `500` com uma mensagem genérica e o stack trace fica só no log.
+**Erros em Problem Details.** Um `@RestControllerAdvice` converte as exceções de negócio, cada uma com seu status e título, e as falhas de validação, que trazem o mapa `errors` com campo e mensagem. Falhas passageiras do banco viram `503`. Erros inesperados viram `500` com uma mensagem genérica e o stack trace fica só no log.
 
 **Organização e banco.** Organizei o código por camadas porque o projeto é pequeno e essa estrutura é reconhecida de imediato por quem abre o repositório. O schema é versionado em migrations do Flyway e o Hibernate roda com `ddl-auto: validate`, ou seja, apenas confere se as entidades batem com as tabelas e nunca altera o banco.
 
