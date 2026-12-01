@@ -84,7 +84,6 @@ public class Account extends BaseEntity {
         return amount;
     }
 
-    // Amounts are validated to cents at the API boundary; anything finer here is a bug, so fail instead of rounding.
     private static BigDecimal toCents(BigDecimal amount) {
         return amount.setScale(2, RoundingMode.UNNECESSARY);
     }

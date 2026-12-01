@@ -52,8 +52,6 @@ public class TransferService {
         }
         Map<UUID, Account> accounts = lockAccounts(sourceId, targetId);
 
-        // Checked only after locking: a concurrent retry with the same key waits for the first request
-        // to commit and then finds its transfer here, so the money never moves twice.
         Optional<Transfer> previous = transferRepository.findByIdempotencyKey(idempotencyKey);
         if (previous.isPresent()) {
             return replay(previous.get(), request);
@@ -82,8 +80,7 @@ public class TransferService {
 
     private Map<UUID, Account> lockAccounts(UUID sourceId, UUID targetId) {
         Map<UUID, Account> accounts = new HashMap<>();
-        // Every transfer locks its accounts in ascending id order, so two transfers between the same
-        // accounts, in either direction, queue on the same row instead of deadlocking.
+        // fixed lock order avoids deadlocks
         for (UUID id : Stream.of(sourceId, targetId).sorted().toList()) {
             accounts.put(id, accountRepository.findByIdForUpdate(id).orElseThrow(() -> new AccountNotFoundException(id)));
         }
@@ -102,8 +99,6 @@ public class TransferService {
         try {
             return transferRepository.saveAndFlush(transfer);
         } catch (DataIntegrityViolationException ex) {
-            // Requests reusing a key for other accounts do not wait on the same locks, so they can both
-            // miss the lookup above; the unique index on the key then rejects all but the first.
             throw new IdempotencyKeyConflictException(transfer.getIdempotencyKey());
         }
     }

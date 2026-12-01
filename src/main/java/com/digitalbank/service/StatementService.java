@@ -15,7 +15,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class StatementService {
 
-    // The id breaks ties between movements with the same timestamp, so pages never overlap
     private static final Sort NEWEST_FIRST = Sort.by(Sort.Direction.DESC, "createdAt", "id");
 
     private final AccountRepository accountRepository;

@@ -12,11 +12,6 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.Transient;
 import org.springframework.data.domain.Persistable;
 
-/**
- * Entities get their id when they are created, so it can be referenced before the insert.
- * Implementing {@link Persistable} tells Spring Data that such an entity is still new;
- * otherwise {@code save} would run a select and a merge instead of a plain insert.
- */
 @MappedSuperclass
 public abstract class BaseEntity implements Persistable<UUID> {
 
@@ -49,10 +44,6 @@ public abstract class BaseEntity implements Persistable<UUID> {
         isNew = false;
     }
 
-    /**
-     * Current time at the precision PostgreSQL stores, so what is returned right after an insert
-     * matches what later reads return.
-     */
     protected static Instant currentTimestamp() {
         return Instant.now().truncatedTo(ChronoUnit.MICROS);
     }

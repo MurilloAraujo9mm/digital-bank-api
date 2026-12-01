@@ -6,7 +6,7 @@
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
         <version>4.2.0</version>
-        <relativePath/> <!-- lookup parent from repository -->
+        <relativePath/>
     </parent>
     <groupId>com.digitalbank</groupId>
     <artifactId>digital-bank-api</artifactId>
@@ -127,7 +127,6 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-dependency-plugin</artifactId>
                 <executions>
-                    <!-- Exposes the mockito-core jar path so it can be attached as an agent (JDK 21+) -->
                     <execution>
                         <goals>
                             <goal>properties</goal>
@@ -154,7 +153,6 @@
                 <artifactId>jacoco-maven-plugin</artifactId>
                 <version>${jacoco.version}</version>
                 <executions>
-                    <!-- Surefire and Failsafe append to the same exec file, so one report covers both -->
                     <execution>
                         <id>prepare-agent</id>
                         <goals>

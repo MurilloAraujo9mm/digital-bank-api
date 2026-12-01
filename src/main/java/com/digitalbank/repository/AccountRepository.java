@@ -11,10 +11,6 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface AccountRepository extends JpaRepository<Account, UUID> {
 
-    /**
-     * Loads the account with {@code SELECT ... FOR UPDATE}: other transactions that want to change
-     * it wait until the current one ends, and then read the committed balance.
-     */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from Account a where a.id = :id")
     Optional<Account> findByIdForUpdate(UUID id);

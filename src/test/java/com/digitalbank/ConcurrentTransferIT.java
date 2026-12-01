@@ -51,7 +51,6 @@ class ConcurrentTransferIT extends AbstractIntegrationTest {
 
         List<Integer> statuses = runConcurrently(requests);
 
-        // A deadlock would surface as a 500: every request must either complete or be refused
         assertThat(statuses).isSubsetOf(201, 422);
         BigDecimal anaBalance = balanceOf(ana.id());
         BigDecimal brunoBalance = balanceOf(bruno.id());
@@ -71,10 +70,6 @@ class ConcurrentTransferIT extends AbstractIntegrationTest {
                 .value();
     }
 
-    /**
-     * Replays the statement from its oldest entry: every balanceAfter must follow from the one
-     * before it, and the last one must be the current balance. A lost update would break the chain.
-     */
     private void assertStatementReconciles(UUID accountId, String initialBalance, BigDecimal currentBalance,
             int expectedEntries) {
         List<StatementEntryResponse> entries = fullStatementOf(accountId);

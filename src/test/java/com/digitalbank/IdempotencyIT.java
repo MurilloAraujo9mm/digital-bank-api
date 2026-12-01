@@ -74,8 +74,6 @@ class IdempotencyIT extends AbstractIntegrationTest {
 
     @Test
     void concurrentRequestsReusingAKeyForOtherAccountsCreateOneTransfer() throws Exception {
-        // Disjoint account pairs share no lock, so the requests race to insert the key and the
-        // unique index decides which one wins
         String key = UUID.randomUUID().toString();
         List<AccountResponse> sources = openAccounts("Source", 10, "50.00");
         List<AccountResponse> targets = openAccounts("Target", 10, "0.00");

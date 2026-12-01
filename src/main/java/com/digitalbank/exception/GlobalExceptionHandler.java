@@ -50,7 +50,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             HandlerMethodValidationException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         Map<String, String> errors = new TreeMap<>();
         ex.getParameterValidationResults().forEach(result -> {
-            // A @Valid body checked together with constrained parameters keeps its field names
             if (result instanceof ParameterErrors bodyErrors) {
                 addFieldErrors(bodyErrors, errors);
             } else {

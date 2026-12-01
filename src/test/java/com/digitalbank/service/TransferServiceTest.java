@@ -116,7 +116,6 @@ class TransferServiceTest {
     @Test
     void failsWhenAnAccountDoesNotExist() {
         UUID unknownId = UUID.fromString("99999999-9999-9999-9999-999999999999");
-        // Whether bruno is locked before the failure depends on the random ids
         lenient().when(accountRepository.findByIdForUpdate(bruno.getId())).thenReturn(Optional.of(bruno));
         TransferRequest request = new TransferRequest(unknownId, bruno.getId(), BigDecimal.TEN);
 

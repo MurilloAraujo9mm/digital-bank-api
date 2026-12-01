@@ -23,5 +23,4 @@ create table movements (
     constraint ck_movements_amount_positive check (amount > 0)
 );
 
--- Matches the statement query: one account, newest first
 create index ix_movements_account_created_at on movements (account_id, created_at desc, id desc);

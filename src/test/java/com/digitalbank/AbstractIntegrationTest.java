@@ -24,10 +24,6 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
-/**
- * Base class for integration tests. Keeping the configuration identical across subclasses
- * lets them share one Spring context and one set of containers.
- */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
 @Import(TestcontainersConfiguration.class)
@@ -77,10 +73,6 @@ public abstract class AbstractIntegrationTest {
                 .getResponseBody();
     }
 
-    /**
-     * Runs each task on its own virtual thread. The threads are released together, so the
-     * requests reach the application at the same time instead of one after another.
-     */
     protected static <T> List<T> runConcurrently(List<Callable<T>> tasks) throws Exception {
         CountDownLatch start = new CountDownLatch(1);
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {

@@ -20,7 +20,6 @@ public class AccountService {
 
     private static final Logger log = LoggerFactory.getLogger(AccountService.class);
 
-    // The id breaks ties between equal names, so pages never overlap or skip accounts
     private static final Sort BY_NAME = Sort.by("name", "id");
 
     private final AccountRepository accountRepository;
