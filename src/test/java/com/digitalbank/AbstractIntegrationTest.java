@@ -11,6 +11,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import com.digitalbank.client.NotificationClient;
 import com.digitalbank.dto.AccountResponse;
 import com.digitalbank.dto.CreateAccountRequest;
 import com.digitalbank.dto.PageResponse;
@@ -22,6 +23,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -31,6 +33,9 @@ public abstract class AbstractIntegrationTest {
 
     @Autowired
     protected RestTestClient restClient;
+
+    @MockitoSpyBean
+    protected NotificationClient notificationClient;
 
     protected AccountResponse openAccount(String name, String initialBalance) {
         return restClient.post().uri("/api/v1/accounts")
