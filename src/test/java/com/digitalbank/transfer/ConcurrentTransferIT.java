@@ -10,9 +10,9 @@ import java.util.concurrent.Callable;
 
 import com.digitalbank.AbstractIntegrationTest;
 import com.digitalbank.account.AccountResponse;
+import com.digitalbank.shared.PageResponse;
+import com.digitalbank.statement.StatementEntryResponse;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.simple.JdbcClient;
 
 import static java.util.function.Function.identity;
 import static java.util.stream.Collectors.counting;
@@ -21,9 +21,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
 
 class ConcurrentTransferIT extends AbstractIntegrationTest {
-
-    @Autowired
-    private JdbcClient jdbcClient;
 
     @Test
     void concurrentDebitsNeverOverdrawTheAccount() throws Exception {
@@ -55,7 +52,7 @@ class ConcurrentTransferIT extends AbstractIntegrationTest {
 
         List<Integer> statuses = runConcurrently(requests);
 
-        // A deadlock or a lost update would show up here as a 500
+        // A deadlock would surface as a 500: every request must either complete or be refused
         assertThat(statuses).isSubsetOf(201, 422);
         BigDecimal anaBalance = balanceOf(ana.id());
         BigDecimal brunoBalance = balanceOf(bruno.id());
@@ -63,9 +60,9 @@ class ConcurrentTransferIT extends AbstractIntegrationTest {
         assertThat(brunoBalance).isNotNegative();
         assertThat(anaBalance.add(brunoBalance)).isEqualTo("200.00");
 
-        long completed = statuses.stream().filter(status -> status == 201).count();
-        assertThat(movementsOf(ana.id())).isEqualTo(completed);
-        assertThat(movementsOf(bruno.id())).isEqualTo(completed);
+        int completed = Collections.frequency(statuses, 201);
+        assertStatementReconciles(ana.id(), "100.00", anaBalance, completed);
+        assertStatementReconciles(bruno.id(), "100.00", brunoBalance, completed);
     }
 
     private int transferStatus(UUID sourceId, UUID targetId, String amount) {
@@ -75,10 +72,34 @@ class ConcurrentTransferIT extends AbstractIntegrationTest {
                 .value();
     }
 
-    private long movementsOf(UUID accountId) {
-        return jdbcClient.sql("select count(*) from movements where account_id = ?")
-                .param(accountId)
-                .query(Long.class)
-                .single();
+    /**
+     * Replays the statement from its oldest entry: every balanceAfter must follow from the one
+     * before it, and the last one must be the current balance. A lost update would break the chain.
+     */
+    private void assertStatementReconciles(UUID accountId, String initialBalance, BigDecimal currentBalance,
+            int expectedEntries) {
+        List<StatementEntryResponse> entries = fullStatementOf(accountId);
+        assertThat(entries).hasSize(expectedEntries);
+
+        BigDecimal balance = new BigDecimal(initialBalance);
+        for (StatementEntryResponse entry : entries.reversed()) {
+            balance = switch (entry.type()) {
+                case CREDIT -> balance.add(entry.amount());
+                case DEBIT -> balance.subtract(entry.amount());
+            };
+            assertThat(entry.balanceAfter()).isEqualTo(balance);
+        }
+        assertThat(balance).isEqualTo(currentBalance);
+    }
+
+    private List<StatementEntryResponse> fullStatementOf(UUID accountId) {
+        List<StatementEntryResponse> entries = new ArrayList<>();
+        int page = 0;
+        PageResponse<StatementEntryResponse> statement;
+        do {
+            statement = statementOf(accountId, page++, 100);
+            entries.addAll(statement.content());
+        } while (page < statement.totalPages());
+        return entries;
     }
 }
