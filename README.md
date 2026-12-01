@@ -67,7 +67,7 @@ Para testar com mais réplicas, use `docker compose up --build --scale app=3`. O
 docker compose logs app | grep "Notification sent"
 ```
 
-Para rodar a API direto pelo Maven é preciso Java 21, além do Docker para o PostgreSQL e o Kafka. Há duas opções:
+Para rodar a API direto pelo Maven é preciso Java 21, além do Docker para o PostgreSQL e o Kafka. As duas opções abaixo usam a porta 8080, então, se o stack completo do Compose estiver no ar, pare-o antes com `docker compose down`:
 
 ```bash
 # sobe a API com PostgreSQL e Kafka em containers do Testcontainers
@@ -77,6 +77,8 @@ Para rodar a API direto pelo Maven é preciso Java 21, além do Docker para o Po
 docker compose up -d postgres kafka
 ./mvnw spring-boot:run
 ```
+
+No Compose, o PostgreSQL fica na porta 5433 do host para não conflitar com uma instalação local, e a configuração padrão da aplicação já aponta para ela.
 
 Testes:
 
@@ -206,10 +208,10 @@ O gargalo passa a ser o PostgreSQL: cada réplica abre seu próprio pool, então
 
 Os testes unitários (`*Test`, Surefire) usam JUnit, Mockito e AssertJ e não dependem de Docker. Eles cobrem as regras de saldo da entidade `Account`, o `TransferService` com mocks (inclusive a ordem dos locks verificada com `InOrder`, a repetição pela chave, o conflito e o evento gravado no outbox), o `OutboxRelay`, o listener, os textos das notificações e os controllers com `@WebMvcTest`, conferindo cada status e o formato do Problem Details.
 
-Os testes de integração (`*IT`, Failsafe) sobem PostgreSQL e Kafka reais com Testcontainers e compartilham um único contexto do Spring. Os mais importantes são os de concorrência:
+Os testes de integração (`*IT`, Failsafe) sobem PostgreSQL e Kafka reais com Testcontainers e compartilham um único contexto do Spring. Neles a espera por uma conexão do pool sobe para 30 s, para que uma máquina lenta não transforme a fila de requisições dos testes de concorrência em falha. Os mais importantes são os de concorrência:
 
 - 50 transferências simultâneas de 10,00 a partir de uma conta com 100,00: exatamente 10 passam (`201`), 40 são recusadas (`422`) e os saldos terminam em 0,00 e 100,00;
-- 200 transferências aleatórias nos dois sentidos entre duas contas, em virtual threads: o dinheiro total se conserva, nenhum saldo fica negativo, nenhuma resposta `500` (sem deadlock) e o extrato fecha lançamento a lançamento com o `balance_after`;
+- 200 transferências aleatórias nos dois sentidos entre duas contas, em virtual threads: o dinheiro total se conserva, nenhum saldo fica negativo, todas as respostas são `201` ou `422` (sem deadlock) e o extrato fecha lançamento a lançamento com o `balance_after`;
 - 20 requisições simultâneas com a mesma `Idempotency-Key`: uma resposta `201`, as demais `200`, todas com o mesmo id, e o dinheiro sai uma vez só;
 - a mesma chave usada ao mesmo tempo para 10 pares de contas diferentes: uma transferência criada e nove `409`.
 
