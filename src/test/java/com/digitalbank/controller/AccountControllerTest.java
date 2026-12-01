@@ -142,13 +142,16 @@ class AccountControllerTest {
                         """);
     }
 
-    @Test
-    void rejectsPageSizeAboveLimit() {
-        assertThat(mvc.get().uri("/api/v1/accounts").param("size", "101"))
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            size | 101     | must be less than or equal to 100
+            page | 1000001 | must be less than or equal to 1000000
+            page | -1      | must be greater than or equal to 0
+            """)
+    void rejectsPagingOutOfBounds(String parameter, String value, String message) {
+        assertThat(mvc.get().uri("/api/v1/accounts").param(parameter, value))
                 .hasStatus(HttpStatus.BAD_REQUEST)
-                .bodyJson().isLenientlyEqualTo("""
-                        {"errors": {"size": "must be less than or equal to 100"}}
-                        """);
+                .bodyJson().extractingPath("$.errors." + parameter).isEqualTo(message);
         verifyNoInteractions(accountService);
     }
 }

@@ -44,7 +44,7 @@ public class StatementController {
             @Parameter(description = "Account id", example = "11111111-1111-1111-1111-111111111111")
             @PathVariable UUID accountId,
             @Parameter(description = "Zero-based page index")
-            @RequestParam(defaultValue = "0") @PositiveOrZero int page,
+            @RequestParam(defaultValue = "0") @PositiveOrZero @Max(1_000_000) int page,
             @Parameter(description = "Page size")
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         return statementService.statementOf(accountId, page, size);

@@ -11,6 +11,8 @@ import com.digitalbank.entity.MovementType;
 import com.digitalbank.exception.AccountNotFoundException;
 import com.digitalbank.service.StatementService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
@@ -92,13 +94,15 @@ class StatementControllerTest {
                         """);
     }
 
-    @Test
-    void rejectsPageSizeAboveLimit() {
-        assertThat(mvc.get().uri("/api/v1/accounts/{id}/statement", ANA).param("size", "101"))
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            size | 101     | must be less than or equal to 100
+            page | 1000001 | must be less than or equal to 1000000
+            """)
+    void rejectsPagingOutOfBounds(String parameter, String value, String message) {
+        assertThat(mvc.get().uri("/api/v1/accounts/{id}/statement", ANA).param(parameter, value))
                 .hasStatus(HttpStatus.BAD_REQUEST)
-                .bodyJson().isLenientlyEqualTo("""
-                        {"errors": {"size": "must be less than or equal to 100"}}
-                        """);
+                .bodyJson().extractingPath("$.errors." + parameter).isEqualTo(message);
         verifyNoInteractions(statementService);
     }
 }
