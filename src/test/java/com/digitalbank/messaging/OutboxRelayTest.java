@@ -8,21 +8,23 @@ import java.util.concurrent.CompletableFuture;
 import com.digitalbank.config.OutboxProperties;
 import com.digitalbank.entity.OutboxEvent;
 import com.digitalbank.repository.OutboxEventRepository;
-import org.apache.kafka.common.KafkaException;
+import org.apache.kafka.common.errors.TimeoutException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.kafka.KafkaException;
 import org.springframework.kafka.core.KafkaTemplate;
 
 import static java.util.concurrent.CompletableFuture.completedFuture;
-import static java.util.concurrent.CompletableFuture.failedFuture;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -61,22 +63,21 @@ class OutboxRelayTest {
     }
 
     @Test
-    void keepsFailedEventsPendingAndPublishesTheRest() {
-        OutboxEvent rejected = pendingEvent();
-        OutboxEvent failed = pendingEvent();
+    void stopsSendingWhenTheProducerRejectsAnEvent() {
         OutboxEvent published = pendingEvent();
-        when(outboxEventRepository.findUnpublishedForUpdate(BATCH_SIZE)).thenReturn(List.of(rejected, failed, published));
-        when(kafkaTemplate.send(TOPIC, keyOf(rejected), rejected.getPayload()))
-                .thenThrow(new KafkaException("Producer closed"));
-        when(kafkaTemplate.send(TOPIC, keyOf(failed), failed.getPayload()))
-                .thenReturn(failedFuture(new KafkaException("Broker unavailable")));
+        OutboxEvent rejected = pendingEvent();
+        OutboxEvent next = pendingEvent();
+        when(outboxEventRepository.findUnpublishedForUpdate(BATCH_SIZE)).thenReturn(List.of(published, rejected, next));
         when(kafkaTemplate.send(TOPIC, keyOf(published), published.getPayload())).thenReturn(completedFuture(null));
+        when(kafkaTemplate.send(TOPIC, keyOf(rejected), rejected.getPayload()))
+                .thenThrow(new KafkaException("Send failed", new TimeoutException("Topic not present in metadata")));
 
         relay.publishPendingEvents();
 
-        assertThat(rejected.getPublishedAt()).isNull();
-        assertThat(failed.getPublishedAt()).isNull();
         assertThat(published.getPublishedAt()).isNotNull();
+        assertThat(rejected.getPublishedAt()).isNull();
+        assertThat(next.getPublishedAt()).isNull();
+        verify(kafkaTemplate, never()).send(TOPIC, keyOf(next), next.getPayload());
     }
 
     @Test
