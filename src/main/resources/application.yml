@@ -16,6 +16,10 @@ spring:
       ddl-auto: validate
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9094}
+  web:
+    # Keeps validation messages in English regardless of the client's Accept-Language
+    locale: en
+    locale-resolver: fixed
 
 management:
   endpoints:
