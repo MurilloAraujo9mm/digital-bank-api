@@ -1,6 +1,7 @@
 package com.digitalbank.service;
 
 import java.math.BigDecimal;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -24,6 +25,7 @@ import com.digitalbank.repository.OutboxEventRepository;
 import com.digitalbank.repository.TransferRepository;
 import com.digitalbank.service.TransferOutcome.Created;
 import com.digitalbank.service.TransferOutcome.Replayed;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -211,12 +213,22 @@ class TransferServiceTest {
     void reportsConflictWhenAConcurrentRequestTakesTheKeyFirst() {
         givenExisting(ana, bruno);
         when(transferRepository.saveAndFlush(any(Transfer.class)))
-                .thenThrow(new DataIntegrityViolationException("uk_transfers_idempotency_key"));
+                .thenThrow(violationOf("uk_transfers_idempotency_key"));
 
         assertThatThrownBy(() -> transferService.transfer(KEY, request(ana, bruno, "30.00")))
                 .isInstanceOf(IdempotencyKeyConflictException.class);
 
         verifyNoInteractions(movementRepository, outboxEventRepository);
+    }
+
+    @Test
+    void doesNotReportOtherIntegrityViolationsAsKeyConflicts() {
+        givenExisting(ana, bruno);
+        DataIntegrityViolationException violation = violationOf("ck_accounts_balance_non_negative");
+        when(transferRepository.saveAndFlush(any(Transfer.class))).thenThrow(violation);
+
+        assertThatThrownBy(() -> transferService.transfer(KEY, request(ana, bruno, "30.00")))
+                .isSameAs(violation);
     }
 
     @Test
@@ -250,6 +262,11 @@ class TransferServiceTest {
     private List<Movement> savedMovements() {
         verify(movementRepository).saveAll(movements.capture());
         return movements.getValue();
+    }
+
+    private static DataIntegrityViolationException violationOf(String constraint) {
+        return new DataIntegrityViolationException(constraint,
+                new ConstraintViolationException(constraint, new SQLException(), constraint));
     }
 
     private static BigDecimal money(String amount) {

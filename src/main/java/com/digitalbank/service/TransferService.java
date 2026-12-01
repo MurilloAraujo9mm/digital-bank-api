@@ -24,6 +24,7 @@ import com.digitalbank.repository.OutboxEventRepository;
 import com.digitalbank.repository.TransferRepository;
 import com.digitalbank.service.TransferOutcome.Created;
 import com.digitalbank.service.TransferOutcome.Replayed;
+import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -35,6 +36,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class TransferService {
 
     private static final Logger log = LoggerFactory.getLogger(TransferService.class);
+    private static final String IDEMPOTENCY_KEY_CONSTRAINT = "uk_transfers_idempotency_key";
 
     private final AccountRepository accountRepository;
     private final TransferRepository transferRepository;
@@ -114,7 +116,15 @@ public class TransferService {
         try {
             return transferRepository.saveAndFlush(transfer);
         } catch (DataIntegrityViolationException ex) {
-            throw new IdempotencyKeyConflictException(transfer.getIdempotencyKey());
+            if (violatesIdempotencyKey(ex)) {
+                throw new IdempotencyKeyConflictException(transfer.getIdempotencyKey());
+            }
+            throw ex;
         }
+    }
+
+    private static boolean violatesIdempotencyKey(DataIntegrityViolationException ex) {
+        return ex.getCause() instanceof ConstraintViolationException violation
+                && IDEMPOTENCY_KEY_CONSTRAINT.equalsIgnoreCase(violation.getConstraintName());
     }
 }
