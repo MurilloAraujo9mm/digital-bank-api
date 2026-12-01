@@ -181,6 +181,24 @@ class TransferServiceTest {
         verifyNoInteractions(movementRepository);
     }
 
+    @Test
+    void findsTransferById() {
+        Transfer transfer = new Transfer(KEY, ana.getId(), bruno.getId(), new BigDecimal("30.00"));
+        when(transferRepository.findById(transfer.getId())).thenReturn(Optional.of(transfer));
+
+        assertThat(transferService.findById(transfer.getId())).isEqualTo(TransferResponse.from(transfer));
+    }
+
+    @Test
+    void failsWhenTransferDoesNotExist() {
+        UUID id = UUID.randomUUID();
+        when(transferRepository.findById(id)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> transferService.findById(id))
+                .isInstanceOf(TransferNotFoundException.class)
+                .hasMessage("Transfer %s not found.", id);
+    }
+
     private void givenExisting(Account... accounts) {
         for (Account account : accounts) {
             when(accountRepository.findByIdForUpdate(account.getId())).thenReturn(Optional.of(account));

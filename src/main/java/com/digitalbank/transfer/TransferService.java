@@ -66,6 +66,13 @@ public class TransferService {
         return new Created(TransferResponse.from(transfer));
     }
 
+    @Transactional(readOnly = true)
+    public TransferResponse findById(UUID id) {
+        return transferRepository.findById(id)
+                .map(TransferResponse::from)
+                .orElseThrow(() -> new TransferNotFoundException(id));
+    }
+
     private Map<UUID, Account> lockAccounts(UUID sourceId, UUID targetId) {
         Map<UUID, Account> accounts = new HashMap<>();
         // Every transfer locks its accounts in ascending id order, so two transfers between the same
