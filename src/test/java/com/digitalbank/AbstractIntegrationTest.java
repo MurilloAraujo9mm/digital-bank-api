@@ -11,11 +11,11 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
-import com.digitalbank.account.AccountResponse;
-import com.digitalbank.account.CreateAccountRequest;
-import com.digitalbank.shared.PageResponse;
-import com.digitalbank.statement.StatementEntryResponse;
-import com.digitalbank.transfer.TransferRequest;
+import com.digitalbank.dto.AccountResponse;
+import com.digitalbank.dto.CreateAccountRequest;
+import com.digitalbank.dto.PageResponse;
+import com.digitalbank.dto.StatementEntryResponse;
+import com.digitalbank.dto.TransferRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
