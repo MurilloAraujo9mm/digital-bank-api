@@ -23,8 +23,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -63,32 +61,37 @@ class OutboxRelayTest {
     }
 
     @Test
-    void stopsAtTheFirstFailureAndLeavesTheRestForTheNextRun() {
-        OutboxEvent published = pendingEvent();
+    void keepsFailedEventsPendingAndPublishesTheRest() {
+        OutboxEvent rejected = pendingEvent();
         OutboxEvent failed = pendingEvent();
-        OutboxEvent next = pendingEvent();
-        when(outboxEventRepository.findUnpublishedForUpdate(BATCH_SIZE)).thenReturn(List.of(published, failed, next));
-        when(kafkaTemplate.send(TOPIC, keyOf(published), published.getPayload())).thenReturn(completedFuture(null));
+        OutboxEvent published = pendingEvent();
+        when(outboxEventRepository.findUnpublishedForUpdate(BATCH_SIZE)).thenReturn(List.of(rejected, failed, published));
+        when(kafkaTemplate.send(TOPIC, keyOf(rejected), rejected.getPayload()))
+                .thenThrow(new KafkaException("Producer closed"));
         when(kafkaTemplate.send(TOPIC, keyOf(failed), failed.getPayload()))
                 .thenReturn(failedFuture(new KafkaException("Broker unavailable")));
+        when(kafkaTemplate.send(TOPIC, keyOf(published), published.getPayload())).thenReturn(completedFuture(null));
 
         relay.publishPendingEvents();
 
-        assertThat(published.getPublishedAt()).isNotNull();
+        assertThat(rejected.getPublishedAt()).isNull();
         assertThat(failed.getPublishedAt()).isNull();
-        assertThat(next.getPublishedAt()).isNull();
-        verify(kafkaTemplate, never()).send(TOPIC, keyOf(next), next.getPayload());
+        assertThat(published.getPublishedAt()).isNotNull();
     }
 
     @Test
-    void leavesEventPendingWhenTheBrokerDoesNotAcknowledgeInTime() {
-        OutboxEvent event = pendingEvent();
-        when(outboxEventRepository.findUnpublishedForUpdate(BATCH_SIZE)).thenReturn(List.of(event));
-        when(kafkaTemplate.send(TOPIC, keyOf(event), event.getPayload())).thenReturn(new CompletableFuture<>());
+    void sendsTheWholeBatchWithoutWaitingForEachAcknowledgement() {
+        OutboxEvent unacknowledged = pendingEvent();
+        OutboxEvent acknowledged = pendingEvent();
+        when(outboxEventRepository.findUnpublishedForUpdate(BATCH_SIZE)).thenReturn(List.of(unacknowledged, acknowledged));
+        when(kafkaTemplate.send(TOPIC, keyOf(unacknowledged), unacknowledged.getPayload()))
+                .thenReturn(new CompletableFuture<>());
+        when(kafkaTemplate.send(TOPIC, keyOf(acknowledged), acknowledged.getPayload())).thenReturn(completedFuture(null));
 
         relay.publishPendingEvents();
 
-        assertThat(event.getPublishedAt()).isNull();
+        assertThat(unacknowledged.getPublishedAt()).isNull();
+        assertThat(acknowledged.getPublishedAt()).isNotNull();
     }
 
     private static OutboxEvent pendingEvent() {
