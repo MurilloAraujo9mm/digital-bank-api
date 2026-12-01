@@ -1,0 +1,67 @@
+package com.digitalbank.transfer;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Stream;
+
+import com.digitalbank.account.Account;
+import com.digitalbank.account.AccountNotFoundException;
+import com.digitalbank.account.AccountRepository;
+import com.digitalbank.statement.Movement;
+import com.digitalbank.statement.MovementRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class TransferService {
+
+    private static final Logger log = LoggerFactory.getLogger(TransferService.class);
+
+    private final AccountRepository accountRepository;
+    private final TransferRepository transferRepository;
+    private final MovementRepository movementRepository;
+
+    public TransferService(AccountRepository accountRepository, TransferRepository transferRepository,
+            MovementRepository movementRepository) {
+        this.accountRepository = accountRepository;
+        this.transferRepository = transferRepository;
+        this.movementRepository = movementRepository;
+    }
+
+    @Transactional
+    public TransferResponse transfer(String idempotencyKey, TransferRequest request) {
+        UUID sourceId = request.sourceAccountId();
+        UUID targetId = request.targetAccountId();
+        if (sourceId.equals(targetId)) {
+            throw new SameAccountTransferException(sourceId);
+        }
+        Map<UUID, Account> accounts = lockAccounts(sourceId, targetId);
+        Account source = accounts.get(sourceId);
+        Account target = accounts.get(targetId);
+
+        source.debit(request.amount());
+        target.credit(request.amount());
+        Transfer transfer = transferRepository.save(new Transfer(idempotencyKey, sourceId, targetId, request.amount()));
+        movementRepository.saveAll(List.of(
+                Movement.debit(source, target, transfer.getId(), transfer.getAmount()),
+                Movement.credit(target, source, transfer.getId(), transfer.getAmount())));
+
+        log.info("Transferred {} from account {} to account {} (transfer {})",
+                transfer.getAmount(), sourceId, targetId, transfer.getId());
+        return TransferResponse.from(transfer);
+    }
+
+    private Map<UUID, Account> lockAccounts(UUID sourceId, UUID targetId) {
+        Map<UUID, Account> accounts = new HashMap<>();
+        // Every transfer locks its accounts in ascending id order, so two transfers between the same
+        // accounts, in either direction, queue on the same row instead of deadlocking.
+        for (UUID id : Stream.of(sourceId, targetId).sorted().toList()) {
+            accounts.put(id, accountRepository.findByIdForUpdate(id).orElseThrow(() -> new AccountNotFoundException(id)));
+        }
+        return accounts;
+    }
+}
