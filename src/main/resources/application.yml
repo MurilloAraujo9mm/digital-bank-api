@@ -20,6 +20,8 @@ spring:
       acks: all
       properties:
         "[enable.idempotence]": true
+    consumer:
+      auto-offset-reset: earliest
   web:
     locale: en
     locale-resolver: fixed
