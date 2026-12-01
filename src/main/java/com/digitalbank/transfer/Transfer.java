@@ -47,6 +47,12 @@ public class Transfer extends BaseEntity {
         this.createdAt = currentTimestamp();
     }
 
+    public boolean matches(UUID sourceAccountId, UUID targetAccountId, BigDecimal amount) {
+        return this.sourceAccountId.equals(sourceAccountId)
+                && this.targetAccountId.equals(targetAccountId)
+                && this.amount.compareTo(amount) == 0;
+    }
+
     public String getIdempotencyKey() {
         return idempotencyKey;
     }
