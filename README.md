@@ -67,7 +67,7 @@ Para testar com mais réplicas, use `docker compose up --build --scale app=3`. O
 docker compose logs app | grep "Notification sent"
 ```
 
-Para rodar a API direto pelo Maven é preciso Java 21, além do Docker para o PostgreSQL e o Kafka. Há duas opções:
+Para rodar a API direto pelo Maven é preciso Java 21, além do Docker para o PostgreSQL e o Kafka. As duas opções abaixo usam a porta 8080, então, se o stack completo do Compose estiver no ar, pare-o antes com `docker compose down`:
 
 ```bash
 # sobe a API com PostgreSQL e Kafka em containers do Testcontainers
