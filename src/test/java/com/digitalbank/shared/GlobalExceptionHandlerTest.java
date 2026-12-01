@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -63,6 +65,26 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void keepsBodyFieldNamesWhenValidatedTogetherWithParameters() {
+        assertThat(mvc.post().uri("/samples/tagged")
+                .header("X-Tag", "too long")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"name": "ok", "quantity": -1}
+                        """))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson().isLenientlyEqualTo("""
+                        {
+                          "detail": "Request validation failed.",
+                          "errors": {
+                            "quantity": "must be greater than or equal to 0",
+                            "tag": "size must be between 0 and 3"
+                          }
+                        }
+                        """);
+    }
+
+    @Test
     void mapsBusinessExceptionToItsStatusAndTitle() {
         assertThat(mvc.get().uri("/samples/42"))
                 .hasStatus(HttpStatus.NOT_FOUND)
@@ -89,6 +111,10 @@ class GlobalExceptionHandlerTest {
 
         @PostMapping
         void create(@Valid @RequestBody SampleRequest request) {
+        }
+
+        @PostMapping("/tagged")
+        void createTagged(@RequestHeader("X-Tag") @Size(max = 3) String tag, @Valid @RequestBody SampleRequest request) {
         }
 
         @GetMapping

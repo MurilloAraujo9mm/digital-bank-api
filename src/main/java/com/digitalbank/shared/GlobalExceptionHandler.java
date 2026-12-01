@@ -10,6 +10,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.Errors;
+import org.springframework.validation.method.ParameterErrors;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -39,8 +41,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     protected ResponseEntity<Object> handleMethodArgumentNotValid(
             MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         Map<String, String> errors = new TreeMap<>();
-        ex.getBindingResult().getFieldErrors()
-                .forEach(error -> errors.putIfAbsent(error.getField(), error.getDefaultMessage()));
+        addFieldErrors(ex.getBindingResult(), errors);
         return handleExceptionInternal(ex, validationProblem(status, errors), headers, status, request);
     }
 
@@ -48,9 +49,20 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     protected ResponseEntity<Object> handleHandlerMethodValidationException(
             HandlerMethodValidationException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         Map<String, String> errors = new TreeMap<>();
-        ex.getParameterValidationResults().forEach(result -> result.getResolvableErrors().forEach(error ->
-                errors.putIfAbsent(result.getMethodParameter().getParameterName(), error.getDefaultMessage())));
+        ex.getParameterValidationResults().forEach(result -> {
+            // A @Valid body checked together with constrained parameters keeps its field names
+            if (result instanceof ParameterErrors bodyErrors) {
+                addFieldErrors(bodyErrors, errors);
+            } else {
+                String parameter = result.getMethodParameter().getParameterName();
+                result.getResolvableErrors().forEach(error -> errors.putIfAbsent(parameter, error.getDefaultMessage()));
+            }
+        });
         return handleExceptionInternal(ex, validationProblem(status, errors), headers, status, request);
+    }
+
+    private static void addFieldErrors(Errors source, Map<String, String> errors) {
+        source.getFieldErrors().forEach(error -> errors.putIfAbsent(error.getField(), error.getDefaultMessage()));
     }
 
     private static ProblemDetail validationProblem(HttpStatusCode status, Map<String, String> errors) {
