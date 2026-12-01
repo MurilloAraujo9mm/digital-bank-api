@@ -9,6 +9,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.Generated;
 
 @Entity
 @Table(name = "movements")
@@ -33,7 +34,8 @@ public class Movement extends BaseEntity {
     @Column(nullable = false, updatable = false, precision = 19, scale = 2)
     private BigDecimal balanceAfter;
 
-    @Column(nullable = false, updatable = false)
+    @Generated
+    @Column(nullable = false, insertable = false, updatable = false)
     private Instant createdAt;
 
     protected Movement() {
@@ -47,7 +49,6 @@ public class Movement extends BaseEntity {
         this.type = type;
         this.amount = amount;
         this.balanceAfter = account.getBalance();
-        this.createdAt = currentTimestamp();
     }
 
     public static Movement debit(Account account, Account counterparty, UUID transferId, BigDecimal amount) {

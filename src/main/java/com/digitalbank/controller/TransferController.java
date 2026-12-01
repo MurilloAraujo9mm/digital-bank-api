@@ -60,8 +60,9 @@ public class TransferController {
                     schema = @Schema(implementation = ProblemDetail.class)))
     @PostMapping
     public ResponseEntity<TransferResponse> createTransfer(
-            @Parameter(description = "Client-generated key that identifies this transfer; reuse it when retrying",
-                    example = "3f1c9a7e-2b4d-4e8a-9c61-5d7b8e0f1a23")
+            @Parameter(description = """
+                    Client-generated key that identifies this transfer, such as a UUID. \
+                    Use a new key for each transfer and repeat it only when retrying.""")
             @RequestHeader(IDEMPOTENCY_KEY) @NotBlank @Size(max = 100) String idempotencyKey,
             @Valid @RequestBody TransferRequest request) {
         return switch (transferService.transfer(idempotencyKey, request)) {

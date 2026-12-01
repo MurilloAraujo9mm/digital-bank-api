@@ -9,9 +9,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -102,6 +104,21 @@ class GlobalExceptionHandlerTest {
                         """);
     }
 
+    @Test
+    void asksToRetryWhenNoDatabaseConnectionIsAvailable() {
+        assertThat(mvc.get().uri("/samples/busy"))
+                .hasStatus(HttpStatus.SERVICE_UNAVAILABLE)
+                .hasHeader(HttpHeaders.RETRY_AFTER, "1")
+                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .bodyJson().isLenientlyEqualTo("""
+                        {
+                          "title": "Service Unavailable",
+                          "status": 503,
+                          "detail": "The service is temporarily unavailable. Please retry shortly."
+                        }
+                        """);
+    }
+
     @RestController
     @RequestMapping("/samples")
     static class SampleController {
@@ -124,6 +141,11 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/broken")
         void broken() {
             throw new IllegalStateException("connection refused by db-host:5432");
+        }
+
+        @GetMapping("/busy")
+        void busy() {
+            throw new CannotCreateTransactionException("Could not open JPA EntityManager for transaction");
         }
 
         @GetMapping("/{id}")
