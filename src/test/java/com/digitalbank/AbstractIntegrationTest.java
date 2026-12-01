@@ -13,11 +13,14 @@ import java.util.concurrent.TimeUnit;
 
 import com.digitalbank.account.AccountResponse;
 import com.digitalbank.account.CreateAccountRequest;
+import com.digitalbank.shared.PageResponse;
+import com.digitalbank.statement.StatementEntryResponse;
 import com.digitalbank.transfer.TransferRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
@@ -61,6 +64,17 @@ public abstract class AbstractIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(new TransferRequest(sourceId, targetId, new BigDecimal(amount)))
                 .exchange();
+    }
+
+    protected PageResponse<StatementEntryResponse> statementOf(UUID accountId, int page, int size) {
+        return restClient.get()
+                .uri("/api/v1/accounts/{id}/statement?page={page}&size={size}", accountId, page, size)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(new ParameterizedTypeReference<PageResponse<StatementEntryResponse>>() {
+                })
+                .returnResult()
+                .getResponseBody();
     }
 
     /**
