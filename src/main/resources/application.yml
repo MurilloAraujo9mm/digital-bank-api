@@ -16,6 +16,10 @@ spring:
       ddl-auto: validate
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9094}
+    producer:
+      acks: all
+      properties:
+        "[enable.idempotence]": true
   web:
     locale: en
     locale-resolver: fixed
@@ -40,3 +44,12 @@ springdoc:
     path: /swagger-ui.html
     operations-sorter: method
     tags-sorter: alpha
+
+app:
+  outbox:
+    relay-interval: 500ms
+    batch-size: 100
+    send-timeout: 5s
+  kafka:
+    topics:
+      transfer-completed: transfers.completed
