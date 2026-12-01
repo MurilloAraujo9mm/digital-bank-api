@@ -78,6 +78,8 @@ docker compose up -d postgres kafka
 ./mvnw spring-boot:run
 ```
 
+No Compose, o PostgreSQL fica na porta 5433 do host para não conflitar com uma instalação local, e a configuração padrão da aplicação já aponta para ela.
+
 Testes:
 
 ```bash

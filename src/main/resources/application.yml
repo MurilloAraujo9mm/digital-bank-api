@@ -5,7 +5,7 @@ spring:
     virtual:
       enabled: true
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/digitalbank}
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/digitalbank}
     username: ${DB_USERNAME:digitalbank}
     password: ${DB_PASSWORD:digitalbank}
     hikari:
