@@ -32,6 +32,7 @@ management:
         enabled: true
 
 springdoc:
+  default-produces-media-type: application/json
   api-docs:
     enabled: true
     path: /v3/api-docs
