@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 import com.digitalbank.dto.AccountResponse;
-import com.digitalbank.dto.PageResponse;
+import com.digitalbank.dto.SliceResponse;
 import com.digitalbank.dto.StatementEntryResponse;
 import com.digitalbank.dto.TransferResponse;
 import org.junit.jupiter.api.Test;
@@ -61,11 +61,11 @@ class TransferFlowIT extends AbstractIntegrationTest {
         postTransfer(newKey(), ana.id(), bruno.id(), "20.00").expectStatus().isCreated();
         postTransfer(newKey(), bruno.id(), ana.id(), "5.00").expectStatus().isCreated();
 
-        PageResponse<StatementEntryResponse> firstPage = statementOf(ana.id(), 0, 2);
-        PageResponse<StatementEntryResponse> lastPage = statementOf(ana.id(), 1, 2);
+        SliceResponse<StatementEntryResponse> firstPage = statementOf(ana.id(), 0, 2);
+        SliceResponse<StatementEntryResponse> lastPage = statementOf(ana.id(), 1, 2);
 
-        assertThat(firstPage.totalElements()).isEqualTo(3);
-        assertThat(firstPage.totalPages()).isEqualTo(2);
+        assertThat(firstPage.hasNext()).isTrue();
+        assertThat(lastPage.hasNext()).isFalse();
         assertThat(firstPage.content())
                 .extracting(StatementEntryResponse::type, StatementEntryResponse::amount,
                         StatementEntryResponse::balanceAfter)

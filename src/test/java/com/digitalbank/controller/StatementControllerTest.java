@@ -5,7 +5,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-import com.digitalbank.dto.PageResponse;
+import com.digitalbank.dto.SliceResponse;
 import com.digitalbank.dto.StatementEntryResponse;
 import com.digitalbank.entity.MovementType;
 import com.digitalbank.exception.AccountNotFoundException;
@@ -43,7 +43,7 @@ class StatementControllerTest {
 
     @Test
     void returnsStatementWithDefaultPaging() {
-        when(statementService.statementOf(ANA, 0, 20)).thenReturn(new PageResponse<>(List.of(DEBIT), 0, 20, 1, 1));
+        when(statementService.statementOf(ANA, 0, 20)).thenReturn(new SliceResponse<>(List.of(DEBIT), 0, 20, false));
 
         assertThat(mvc.get().uri("/api/v1/accounts/{id}/statement", ANA))
                 .hasStatusOk()
@@ -60,15 +60,14 @@ class StatementControllerTest {
                           }],
                           "page": 0,
                           "size": 20,
-                          "totalElements": 1,
-                          "totalPages": 1
+                          "hasNext": false
                         }
                         """);
     }
 
     @Test
     void passesRequestedPage() {
-        when(statementService.statementOf(ANA, 2, 100)).thenReturn(new PageResponse<>(List.of(), 2, 100, 1, 1));
+        when(statementService.statementOf(ANA, 2, 100)).thenReturn(new SliceResponse<>(List.of(), 2, 100, false));
 
         assertThat(mvc.get().uri("/api/v1/accounts/{id}/statement", ANA).param("page", "2").param("size", "100"))
                 .hasStatusOk()

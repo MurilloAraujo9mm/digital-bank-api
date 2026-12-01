@@ -9,7 +9,7 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 
 import com.digitalbank.dto.AccountResponse;
-import com.digitalbank.dto.PageResponse;
+import com.digitalbank.dto.SliceResponse;
 import com.digitalbank.dto.StatementEntryResponse;
 import org.junit.jupiter.api.Test;
 
@@ -89,11 +89,11 @@ class ConcurrentTransferIT extends AbstractIntegrationTest {
     private List<StatementEntryResponse> fullStatementOf(UUID accountId) {
         List<StatementEntryResponse> entries = new ArrayList<>();
         int page = 0;
-        PageResponse<StatementEntryResponse> statement;
+        SliceResponse<StatementEntryResponse> statement;
         do {
             statement = statementOf(accountId, page++, 100);
             entries.addAll(statement.content());
-        } while (page < statement.totalPages());
+        } while (statement.hasNext());
         return entries;
     }
 }
