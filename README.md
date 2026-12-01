@@ -180,7 +180,7 @@ docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh \
   --bootstrap-server localhost:9092 --topic transfers.completed-dlt --from-beginning
 ```
 
-**Extrato como livro de lançamentos.** Cada transferência gera dois `movements`, um débito na origem e um crédito no destino, com a contraparte e o saldo logo após o lançamento (`balance_after`). O saldo atual continua guardado na conta, então consultá-lo não exige somar o histórico. O extrato lê apenas os lançamentos da conta por um índice `(account_id, created_at desc, id desc)`, que é exatamente a ordenação da consulta, e pagina com `hasNext` em vez de `count(*)`, que ficaria mais lento à medida que o histórico cresce.
+**Extrato como livro de lançamentos.** Cada transferência gera dois `movements`, um débito na origem e um crédito no destino, com a contraparte e o saldo logo após o lançamento (`balance_after`). O saldo atual continua guardado na conta, então consultá-lo não exige somar o histórico. O `created_at` do lançamento vem do relógio do PostgreSQL (`clock_timestamp()`), lido no INSERT, quando a conta já está travada. Assim, a ordem do extrato acompanha a ordem real dos lançamentos e não depende do relógio de cada réplica. O extrato lê apenas os lançamentos da conta por um índice `(account_id, created_at desc, id desc)`, que é exatamente a ordenação da consulta, e pagina com `hasNext` em vez de `count(*)`, que ficaria mais lento à medida que o histórico cresce.
 
 **Dinheiro.** Uso `BigDecimal` com duas casas e `NUMERIC(19,2)` no banco. Valores com frações de centavo são recusados com `400` em vez de arredondados.
 
