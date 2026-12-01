@@ -10,26 +10,30 @@ import com.digitalbank.dto.TransferResponse;
 import com.digitalbank.entity.Account;
 import com.digitalbank.entity.Movement;
 import com.digitalbank.entity.MovementType;
+import com.digitalbank.entity.OutboxEvent;
 import com.digitalbank.entity.Transfer;
 import com.digitalbank.exception.AccountNotFoundException;
 import com.digitalbank.exception.IdempotencyKeyConflictException;
 import com.digitalbank.exception.InsufficientBalanceException;
 import com.digitalbank.exception.SameAccountTransferException;
 import com.digitalbank.exception.TransferNotFoundException;
+import com.digitalbank.messaging.TransferCompletedEvent;
 import com.digitalbank.repository.AccountRepository;
 import com.digitalbank.repository.MovementRepository;
+import com.digitalbank.repository.OutboxEventRepository;
 import com.digitalbank.repository.TransferRepository;
 import com.digitalbank.service.TransferOutcome.Created;
 import com.digitalbank.service.TransferOutcome.Replayed;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.InOrder;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -57,7 +61,11 @@ class TransferServiceTest {
     @Mock
     private MovementRepository movementRepository;
 
-    @InjectMocks
+    @Mock
+    private OutboxEventRepository outboxEventRepository;
+
+    private final JsonMapper jsonMapper = JsonMapper.builder().build();
+
     private TransferService transferService;
 
     @Captor
@@ -65,6 +73,12 @@ class TransferServiceTest {
 
     private final Account ana = new Account("Ana Souza", new BigDecimal("100.00"));
     private final Account bruno = new Account("Bruno Lima", new BigDecimal("50.00"));
+
+    @BeforeEach
+    void setUp() {
+        transferService = new TransferService(accountRepository, transferRepository, movementRepository,
+                outboxEventRepository, jsonMapper);
+    }
 
     @Test
     void movesMoneyAndRecordsTransferWithBothMovements() {
@@ -92,6 +106,24 @@ class TransferServiceTest {
     }
 
     @Test
+    void recordsTransferCompletedEventInTheOutbox() {
+        givenExisting(ana, bruno);
+        when(transferRepository.saveAndFlush(any(Transfer.class))).then(returnsFirstArg());
+
+        TransferResponse transfer = transferService.transfer(KEY, request(ana, bruno, "30")).transfer();
+
+        ArgumentCaptor<OutboxEvent> saved = ArgumentCaptor.forClass(OutboxEvent.class);
+        verify(outboxEventRepository).save(saved.capture());
+        OutboxEvent event = saved.getValue();
+        assertThat(event)
+                .extracting(OutboxEvent::getAggregateType, OutboxEvent::getAggregateId, OutboxEvent::getEventType)
+                .containsExactly("Transfer", transfer.id(), "TransferCompleted");
+        assertThat(jsonMapper.readValue(event.getPayload(), TransferCompletedEvent.class))
+                .isEqualTo(new TransferCompletedEvent(transfer.id(), ana.getId(), "Ana Souza", bruno.getId(),
+                        "Bruno Lima", money("30.00"), transfer.createdAt()));
+    }
+
+    @Test
     void rejectsTransferAboveSourceBalance() {
         givenExisting(ana, bruno);
 
@@ -101,7 +133,7 @@ class TransferServiceTest {
         assertThat(ana.getBalance()).isEqualTo("100.00");
         assertThat(bruno.getBalance()).isEqualTo("50.00");
         verify(transferRepository, never()).saveAndFlush(any());
-        verifyNoInteractions(movementRepository);
+        verifyNoInteractions(movementRepository, outboxEventRepository);
     }
 
     @Test
@@ -110,7 +142,7 @@ class TransferServiceTest {
                 .isInstanceOf(SameAccountTransferException.class)
                 .hasMessage("Account %s cannot transfer to itself.", ana.getId());
 
-        verifyNoInteractions(accountRepository, transferRepository, movementRepository);
+        verifyNoInteractions(accountRepository, transferRepository, movementRepository, outboxEventRepository);
     }
 
     @Test
@@ -124,7 +156,7 @@ class TransferServiceTest {
                 .hasMessage("Account %s not found.", unknownId);
 
         assertThat(bruno.getBalance()).isEqualTo("50.00");
-        verifyNoInteractions(transferRepository, movementRepository);
+        verifyNoInteractions(transferRepository, movementRepository, outboxEventRepository);
     }
 
     @Test
@@ -157,7 +189,7 @@ class TransferServiceTest {
         assertThat(ana.getBalance()).isEqualTo("100.00");
         assertThat(bruno.getBalance()).isEqualTo("50.00");
         verify(transferRepository, never()).saveAndFlush(any());
-        verifyNoInteractions(movementRepository);
+        verifyNoInteractions(movementRepository, outboxEventRepository);
     }
 
     @Test
@@ -172,7 +204,7 @@ class TransferServiceTest {
 
         assertThat(ana.getBalance()).isEqualTo("100.00");
         verify(transferRepository, never()).saveAndFlush(any());
-        verifyNoInteractions(movementRepository);
+        verifyNoInteractions(movementRepository, outboxEventRepository);
     }
 
     @Test
@@ -184,7 +216,7 @@ class TransferServiceTest {
         assertThatThrownBy(() -> transferService.transfer(KEY, request(ana, bruno, "30.00")))
                 .isInstanceOf(IdempotencyKeyConflictException.class);
 
-        verifyNoInteractions(movementRepository);
+        verifyNoInteractions(movementRepository, outboxEventRepository);
     }
 
     @Test

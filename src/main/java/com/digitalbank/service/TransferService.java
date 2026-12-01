@@ -11,13 +11,16 @@ import com.digitalbank.dto.TransferRequest;
 import com.digitalbank.dto.TransferResponse;
 import com.digitalbank.entity.Account;
 import com.digitalbank.entity.Movement;
+import com.digitalbank.entity.OutboxEvent;
 import com.digitalbank.entity.Transfer;
 import com.digitalbank.exception.AccountNotFoundException;
 import com.digitalbank.exception.IdempotencyKeyConflictException;
 import com.digitalbank.exception.SameAccountTransferException;
 import com.digitalbank.exception.TransferNotFoundException;
+import com.digitalbank.messaging.TransferCompletedEvent;
 import com.digitalbank.repository.AccountRepository;
 import com.digitalbank.repository.MovementRepository;
+import com.digitalbank.repository.OutboxEventRepository;
 import com.digitalbank.repository.TransferRepository;
 import com.digitalbank.service.TransferOutcome.Created;
 import com.digitalbank.service.TransferOutcome.Replayed;
@@ -26,6 +29,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class TransferService {
@@ -35,12 +39,16 @@ public class TransferService {
     private final AccountRepository accountRepository;
     private final TransferRepository transferRepository;
     private final MovementRepository movementRepository;
+    private final OutboxEventRepository outboxEventRepository;
+    private final JsonMapper jsonMapper;
 
     public TransferService(AccountRepository accountRepository, TransferRepository transferRepository,
-            MovementRepository movementRepository) {
+            MovementRepository movementRepository, OutboxEventRepository outboxEventRepository, JsonMapper jsonMapper) {
         this.accountRepository = accountRepository;
         this.transferRepository = transferRepository;
         this.movementRepository = movementRepository;
+        this.outboxEventRepository = outboxEventRepository;
+        this.jsonMapper = jsonMapper;
     }
 
     @Transactional
@@ -65,6 +73,7 @@ public class TransferService {
         movementRepository.saveAll(List.of(
                 Movement.debit(source, target, transfer.getId(), transfer.getAmount()),
                 Movement.credit(target, source, transfer.getId(), transfer.getAmount())));
+        outboxEventRepository.save(transferCompleted(transfer, source, target));
 
         log.info("Transferred {} from account {} to account {} (transfer {})",
                 transfer.getAmount(), sourceId, targetId, transfer.getId());
@@ -93,6 +102,12 @@ public class TransferService {
         }
         log.info("Replayed transfer {} for a repeated idempotency key", transfer.getId());
         return new Replayed(TransferResponse.from(transfer));
+    }
+
+    private OutboxEvent transferCompleted(Transfer transfer, Account source, Account target) {
+        TransferCompletedEvent event = new TransferCompletedEvent(transfer.getId(), source.getId(), source.getName(),
+                target.getId(), target.getName(), transfer.getAmount(), transfer.getCreatedAt());
+        return new OutboxEvent("Transfer", transfer.getId(), "TransferCompleted", jsonMapper.writeValueAsString(event));
     }
 
     private Transfer insert(Transfer transfer) {
