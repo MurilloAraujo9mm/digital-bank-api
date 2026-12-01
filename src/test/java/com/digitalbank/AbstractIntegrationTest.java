@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit;
 import com.digitalbank.client.NotificationClient;
 import com.digitalbank.dto.AccountResponse;
 import com.digitalbank.dto.CreateAccountRequest;
-import com.digitalbank.dto.PageResponse;
+import com.digitalbank.dto.SliceResponse;
 import com.digitalbank.dto.StatementEntryResponse;
 import com.digitalbank.dto.TransferRequest;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -67,12 +67,12 @@ public abstract class AbstractIntegrationTest {
                 .exchange();
     }
 
-    protected PageResponse<StatementEntryResponse> statementOf(UUID accountId, int page, int size) {
+    protected SliceResponse<StatementEntryResponse> statementOf(UUID accountId, int page, int size) {
         return restClient.get()
                 .uri("/api/v1/accounts/{id}/statement?page={page}&size={size}", accountId, page, size)
                 .exchange()
                 .expectStatus().isOk()
-                .expectBody(new ParameterizedTypeReference<PageResponse<StatementEntryResponse>>() {
+                .expectBody(new ParameterizedTypeReference<SliceResponse<StatementEntryResponse>>() {
                 })
                 .returnResult()
                 .getResponseBody();

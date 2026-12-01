@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
-import com.digitalbank.dto.PageResponse;
+import com.digitalbank.dto.SliceResponse;
 import com.digitalbank.dto.StatementEntryResponse;
 import com.digitalbank.entity.Account;
 import com.digitalbank.entity.Movement;
@@ -17,8 +17,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.SliceImpl;
 import org.springframework.data.domain.Sort;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -39,7 +39,7 @@ class StatementServiceTest {
     private StatementService statementService;
 
     @Test
-    void returnsPageOfMovementsNewestFirst() {
+    void returnsSliceOfMovementsNewestFirst() {
         Account ana = new Account("Ana Souza", new BigDecimal("100.00"));
         Account bruno = new Account("Bruno Lima", BigDecimal.ZERO);
         ana.debit(new BigDecimal("30.00"));
@@ -47,11 +47,11 @@ class StatementServiceTest {
         PageRequest expectedPage = PageRequest.of(1, 5, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
         when(accountRepository.existsById(ana.getId())).thenReturn(true);
         when(movementRepository.findByAccountId(ana.getId(), expectedPage))
-                .thenReturn(new PageImpl<>(List.of(debit), expectedPage, 6));
+                .thenReturn(new SliceImpl<>(List.of(debit), expectedPage, true));
 
-        PageResponse<StatementEntryResponse> statement = statementService.statementOf(ana.getId(), 1, 5);
+        SliceResponse<StatementEntryResponse> statement = statementService.statementOf(ana.getId(), 1, 5);
 
-        assertThat(statement).isEqualTo(new PageResponse<>(List.of(StatementEntryResponse.from(debit)), 1, 5, 6, 2));
+        assertThat(statement).isEqualTo(new SliceResponse<>(List.of(StatementEntryResponse.from(debit)), 1, 5, true));
         StatementEntryResponse entry = statement.content().getFirst();
         assertThat(entry.type()).isEqualTo(MovementType.DEBIT);
         assertThat(entry.balanceAfter()).isEqualTo("70.00");

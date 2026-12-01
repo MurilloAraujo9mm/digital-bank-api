@@ -2,7 +2,7 @@ package com.digitalbank.service;
 
 import java.util.UUID;
 
-import com.digitalbank.dto.PageResponse;
+import com.digitalbank.dto.SliceResponse;
 import com.digitalbank.dto.StatementEntryResponse;
 import com.digitalbank.exception.AccountNotFoundException;
 import com.digitalbank.repository.AccountRepository;
@@ -26,11 +26,12 @@ public class StatementService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<StatementEntryResponse> statementOf(UUID accountId, int page, int size) {
+    public SliceResponse<StatementEntryResponse> statementOf(UUID accountId, int page, int size) {
         if (!accountRepository.existsById(accountId)) {
             throw new AccountNotFoundException(accountId);
         }
-        return PageResponse.from(movementRepository.findByAccountId(accountId, PageRequest.of(page, size, NEWEST_FIRST))
+        PageRequest pageRequest = PageRequest.of(page, size, NEWEST_FIRST);
+        return SliceResponse.from(movementRepository.findByAccountId(accountId, pageRequest)
                 .map(StatementEntryResponse::from));
     }
 }

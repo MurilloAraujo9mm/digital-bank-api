@@ -2,7 +2,7 @@ package com.digitalbank.controller;
 
 import java.util.UUID;
 
-import com.digitalbank.dto.PageResponse;
+import com.digitalbank.dto.SliceResponse;
 import com.digitalbank.dto.StatementEntryResponse;
 import com.digitalbank.service.StatementService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -40,7 +40,7 @@ public class StatementController {
     @ApiResponse(responseCode = "404", description = "Account not found", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
     @GetMapping
-    public PageResponse<StatementEntryResponse> getStatement(
+    public SliceResponse<StatementEntryResponse> getStatement(
             @Parameter(description = "Account id", example = "11111111-1111-1111-1111-111111111111")
             @PathVariable UUID accountId,
             @Parameter(description = "Zero-based page index")
