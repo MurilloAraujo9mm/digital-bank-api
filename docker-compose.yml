@@ -41,5 +41,36 @@ services:
       retries: 10
       start_period: 15s
 
+  app:
+    build: .
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/digitalbank
+      DB_USERNAME: digitalbank
+      DB_PASSWORD: digitalbank
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    deploy:
+      replicas: 2
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://localhost:8080/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+
+  nginx:
+    image: nginx:1.30-alpine
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      app:
+        condition: service_healthy
+
 volumes:
   postgres-data:
