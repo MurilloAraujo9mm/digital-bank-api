@@ -10,7 +10,6 @@ import java.util.concurrent.TimeoutException;
 import com.digitalbank.config.OutboxProperties;
 import com.digitalbank.entity.OutboxEvent;
 import com.digitalbank.repository.OutboxEventRepository;
-import org.apache.kafka.common.KafkaException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -42,7 +41,11 @@ public class OutboxRelay {
     public void publishPendingEvents() {
         Map<OutboxEvent, CompletableFuture<?>> sends = new LinkedHashMap<>();
         for (OutboxEvent event : outboxEventRepository.findUnpublishedForUpdate(properties.batchSize())) {
-            sends.put(event, send(event));
+            CompletableFuture<?> send = send(event);
+            sends.put(event, send);
+            if (send.isCompletedExceptionally()) {
+                break;
+            }
         }
         long deadline = System.nanoTime() + properties.sendTimeout().toNanos();
         sends.forEach((event, send) -> {
@@ -55,7 +58,7 @@ public class OutboxRelay {
     private CompletableFuture<?> send(OutboxEvent event) {
         try {
             return kafkaTemplate.send(topic, event.getAggregateId().toString(), event.getPayload());
-        } catch (KafkaException ex) {
+        } catch (RuntimeException ex) {
             return CompletableFuture.failedFuture(ex);
         }
     }
