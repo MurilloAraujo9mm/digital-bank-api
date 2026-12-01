@@ -11,11 +11,11 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
-import com.digitalbank.account.AccountResponse;
-import com.digitalbank.account.CreateAccountRequest;
-import com.digitalbank.shared.PageResponse;
-import com.digitalbank.statement.StatementEntryResponse;
-import com.digitalbank.transfer.TransferRequest;
+import com.digitalbank.dto.AccountResponse;
+import com.digitalbank.dto.CreateAccountRequest;
+import com.digitalbank.dto.PageResponse;
+import com.digitalbank.dto.StatementEntryResponse;
+import com.digitalbank.dto.TransferRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -24,10 +24,6 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
-/**
- * Base class for integration tests. Keeping the configuration identical across subclasses
- * lets them share one Spring context and one set of containers.
- */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
 @Import(TestcontainersConfiguration.class)
@@ -77,10 +73,6 @@ public abstract class AbstractIntegrationTest {
                 .getResponseBody();
     }
 
-    /**
-     * Runs each task on its own virtual thread. The threads are released together, so the
-     * requests reach the application at the same time instead of one after another.
-     */
     protected static <T> List<T> runConcurrently(List<Callable<T>> tasks) throws Exception {
         CountDownLatch start = new CountDownLatch(1);
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
