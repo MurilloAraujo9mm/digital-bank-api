@@ -196,10 +196,3 @@ Unitários com JUnit, Mockito e AssertJ (regras de saldo, `TransferService`, out
 - a mesma chave usada ao mesmo tempo em 10 pares de contas: uma transferência criada e nove `409`.
 
 Também há teste para a notificação chegar a pagador e recebedor e para mensagem inválida terminar na DLT.
-
-## Próximos passos
-
-- Autenticação (OAuth2/JWT) para só o dono da conta poder transferir a partir dela
-- Deduplicar notificações pelo `transferId`
-- Limpar a tabela `outbox_events`, que hoje só cresce
-- Métricas e tracing
