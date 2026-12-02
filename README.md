@@ -91,7 +91,11 @@ O relatório de cobertura fica em `target/site/jacoco/index.html`. No GitHub Act
 
 ## Usando a API
 
-A documentação interativa fica em http://localhost:8080/swagger-ui.html (o JSON do OpenAPI em `/v3/api-docs`). O banco já começa com cinco contas:
+A documentação interativa fica em http://localhost:8080/swagger-ui.html (o JSON do OpenAPI em `/v3/api-docs`).
+
+Em `postman/digital-bank-api.postman_collection.json` há uma collection com todas as rotas e os casos de erro, cada requisição com testes. Rodada inteira em ordem, ela abre duas contas próprias, transfere entre elas e confere saldos, idempotência e extrato, sem depender do estado do banco. Dá para importar no Postman ou rodar pelo terminal com `npx newman run postman/digital-bank-api.postman_collection.json`.
+
+O banco já começa com cinco contas:
 
 | id | nome | saldo inicial |
 |---|---|---|
