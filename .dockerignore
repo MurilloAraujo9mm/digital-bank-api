@@ -1,0 +1,10 @@
+.git
+.github
+.idea
+.vscode
+*.iml
+target
+docs
+nginx
+*.md
+docker-compose.yml
