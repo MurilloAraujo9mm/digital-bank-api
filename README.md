@@ -16,7 +16,31 @@ API REST de um banco digital simplificado: abertura de contas, transferência en
 
 ## Arquitetura
 
-![Arquitetura](docs/architecture.png)
+```mermaid
+flowchart LR
+    C[Cliente] --> LB[nginx]
+    LB --> A1[API réplica 1]
+    LB --> A2[API réplica N]
+
+    subgraph API [Spring Boot]
+        A1
+        A2
+    end
+
+    API -- "transação: saldos, transfer, movements, outbox_events" --> DB[(PostgreSQL)]
+    DB -- "OutboxRelay lê pendentes" --> API
+    API -- "publica" --> T[[transfers.completed]]
+
+    subgraph K [Kafka]
+        T
+        DLT[[transfers.completed-dlt]]
+    end
+
+    T -- "grupo notification-service" --> L[TransferCompletedListener]
+    L --> N[NotificationService]
+    N --> LOG[LogNotificationClient]
+    L -. "falha após as tentativas" .-> DLT
+```
 
 A aplicação é um serviço Spring Boot sem estado, organizado em camadas (`controller`, `service`, `repository`, `entity`, `dto`, `exception`, `config`, `messaging` e `client`). No Docker Compose rodam duas réplicas atrás de um nginx, e toda a coordenação entre elas passa pelo PostgreSQL e pelo Kafka:
 
