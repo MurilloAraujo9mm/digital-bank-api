@@ -47,6 +47,21 @@ sequenceDiagram
     K->>N: notifica pagador e recebedor
 ```
 
+### Na AWS
+
+Como o projeto ficaria rodando na AWS. O fonte está em `docs/aws-architecture.drawio` e abre no [diagrams.net](https://app.diagrams.net/).
+
+![Arquitetura na AWS](docs/aws-architecture.png)
+
+| local (Docker Compose) | AWS |
+|---|---|
+| nginx | Application Load Balancer |
+| réplicas da API | ECS Fargate com auto scaling |
+| PostgreSQL | RDS PostgreSQL Multi-AZ, com RDS Proxy segurando o pool de conexões |
+| Kafka | Amazon MSK |
+| `LogNotificationClient` | Amazon SNS |
+| variáveis de ambiente | Secrets Manager |
+
 ## Como rodar
 
 Só precisa de Docker:
